@@ -3,7 +3,7 @@ import torch
 def inspect_parameters(model):
 
     named_params=model.named_parameters()
-    param_count = 1
+    param_count = 0
     layer_index_curr =0
     hidden_layers = 1
 
@@ -19,15 +19,15 @@ def inspect_parameters(model):
 
         print("Name:",name)
         print("Shape of the parameter:",param.shape)
-        values = param.detach().numpy()
+        # values = param.detach().numpy()
 
-        print(values.shape)
+        # print(values.shape)
 
-        size = 1
+        # size = 1
 
-        for i in range (len(values.shape)):
-            size *= values.shape[i]
-        
+        # for i in range (len(values.shape)):
+        #     size *= values.shape[i]
+        size = param.numel()
         param_count+=size
 
     return named_params,param_count,hidden_layers
@@ -45,15 +45,15 @@ def analyse_cos_sim(cos_sim):
     return change
 
 def analyse_logit(vector,model,tokenizer):
+    vector = model.transformer.ln_f(vector)
     logits = model.lm_head(vector)
     pred_id = torch.argmax(logits).item()
     pred_token = tokenizer.decode([pred_id])
     return pred_token
 
 
-def analyse_output(model,input,tokenizer):
-    output = model(**input,output_hidden_states=True)
-    hidden =output.hidden_states
+def analyse_output(model, outputs, tokenizer):
+    hidden = outputs.hidden_states
     prev_vector = None
 
     for i in range(len(hidden)):
@@ -72,11 +72,12 @@ def analyse_output(model,input,tokenizer):
 
         print(f"Layer {i} → norm={l2_norm:.3f}, mean={mean:.3f}, std={std:.3f}, cos_sim={cos_sim}")
 
-        prev_vector = vector
         change = analyse_cos_sim(cos_sim)
-
         print(f"Layer {i}: {change}")
-        pred_token = analyse_logit(vector,model,tokenizer)
-        print(f"Layer {i}: predicts → {pred_token}")
-        print()
+
+        pred_token = analyse_logit(vector, model, tokenizer)
+
+        print(f"Layer {i}: predicts → {pred_token}\n")
+
+        prev_vector = vector
 
